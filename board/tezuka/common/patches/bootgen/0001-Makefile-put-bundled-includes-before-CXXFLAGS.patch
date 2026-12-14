@@ -1,0 +1,51 @@
+From: tezuka_fw
+Subject: [PATCH] Makefile: search bundled include dirs before user includes
+
+Bootgen bundles its own win_include/FlexLexer.h, which matches the
+pre-generated flex scanners in bisonflex/ (bif.yy.cpp, reginit.yy.cpp,
+cmdoptions.yy.cpp).
+
+Buildroot builds host-bootgen with INCLUDE_USER=-I$(HOST_DIR)/include and
+CXXFLAGS containing the same -I. Since INCLUDE_USER is searched before
+INCLUDE_SYS, $(HOST_DIR)/include/FlexLexer.h (installed by host-flex 2.6.4)
+shadows win_include/FlexLexer.h. The two headers declare a different set of
+pure virtual methods, so the yyFlexLexer vtable layout no longer matches the
+pre-generated scanners and every bootgen command line is rejected with
+"ERROR: syntax error" / "[ERROR] : Command line parsing failed with code 1".
+
+Search the bundled dirs first (and emit ${INCLUDE} ahead of ${CXXFLAGS}, which
+also carries -I$(HOST_DIR)/include) so the bundled headers win.
+
+Signed-off-by: tezuka_fw
+---
+ Makefile | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+--- a/Makefile
++++ b/Makefile
+@@ -54,7 +54,7 @@
+ OPTIONS_USER =
+ endif
+ 
+-INCLUDE = $(INCLUDE_USER) $(INCLUDE_SYS)
++INCLUDE = $(INCLUDE_SYS) $(INCLUDE_USER)
+ 
+ OPTIONS = $(OPTIONS_USER) -lpthread 
+ 
+@@ -70,13 +70,13 @@
+ OBJECTS+=$(patsubst %.c,build/obj/%.o,$(notdir $(CFILES)))
+ 
+ ${OBJDIR}/%.${OBJ} : bisonflex/%.cpp 
+-	${CXX} -c ${CXXFLAGS} $(OPTIONS) ${INCLUDE} $< -o $@
++	${CXX} -c ${INCLUDE} ${CXXFLAGS} $(OPTIONS) $< -o $@
+ 
+ ${OBJDIR}/%.${OBJ} : */src/%.cpp 
+-	${CXX} -c ${CXXFLAGS} $(OPTIONS) ${INCLUDE} $< -o $@
++	${CXX} -c ${INCLUDE} ${CXXFLAGS} $(OPTIONS) $< -o $@
+ 
+ ${OBJDIR}/%.${OBJ} : */src/%.c 
+-	${CC} -c ${CFLAGS} $(OPTIONS) ${INCLUDE} $< -o $@
++	${CC} -c ${INCLUDE} ${CFLAGS} $(OPTIONS) $< -o $@
+ 
+ 
+ ${EXEC}: $(OBJECTS)

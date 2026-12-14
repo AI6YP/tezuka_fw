@@ -12,14 +12,22 @@ DEVICE_PID=0xb673
 
 # Buildroot's host-bootgen (xilinx_v2025.2) may be broken.
 # Test it, fall back to system bootgen if needed.
+# Probe command-line parsing, not exit status: bootgen v2025.x exits 1 on every
+# help flag, and a bootgen built against a mismatched FlexLexer.h still prints
+# its banner but rejects every argument ("Command line parsing failed").
+bootgen_works() {
+    [ -x "$1" ] || return 1
+    "$1" -arch zynq -image /nonexistent-bootgen-probe.bif 2>&1 \
+        | grep -q "Cannot read"
+}
 BOOTGEN="$HOST_DIR/bin/bootgen"
-if ! "$BOOTGEN" -help >/dev/null 2>&1; then
-    if [ -x /usr/bin/bootgen ]; then
+if ! bootgen_works "$BOOTGEN"; then
+    if bootgen_works /usr/bin/bootgen; then
         BOOTGEN=/usr/bin/bootgen
         echo "WARNING: host-bootgen is broken, using /usr/bin/bootgen"
     else
         echo "ERROR: host-bootgen is broken and no system bootgen found."
-        echo "Install bootgen-xlnx: sudo apt-get install bootgen-xlnx"
+        echo "Install bootgen-xlnx (Debian/Ubuntu: sudo apt-get install bootgen-xlnx)"
         exit 1
     fi
 fi
