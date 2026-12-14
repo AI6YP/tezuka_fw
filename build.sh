@@ -123,6 +123,10 @@ build_board() {
         fi
     fi
 
+    # Older packages (e.g. NE10) declare cmake_minimum_required < 3.5,
+    # rejected by CMake 3.27+ unless this policy floor is set.
+    export CMAKE_POLICY_VERSION_MINIMUM="${CMAKE_POLICY_VERSION_MINIMUM:-3.5}"
+
     make -C "${BUILDROOT_DIR}" O="${output_dir}" "${defconfig}"
     # shellcheck disable=SC2086
     make -C "${BUILDROOT_DIR}" O="${output_dir}" ${JOBS}
